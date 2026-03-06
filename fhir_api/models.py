@@ -1,0 +1,146 @@
+from django.db import models
+import uuid
+
+
+class Patient(models.Model):
+    GENDER_CHOICES = [
+        ('male', 'Male'),
+        ('female', 'Female'),
+        ('other', 'Other'),
+        ('unknown', 'Unknown'),
+    ]
+    identifier = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    family_name = models.CharField(max_length=100)
+    given_name = models.CharField(max_length=100)
+    gender = models.CharField(max_length=10, choices=GENDER_CHOICES)
+    birth_date = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['identifier']),
+            models.Index(fields=['family_name', 'given_name']),
+        ]
+
+    def __str__(self):
+        return f"{self.family_name} {self.given_name}"
+
+
+class Observation(models.Model):
+    OBS_TYPES = [
+        ('blood-pressure', 'Tension artérielle'),
+        ('heart-rate', 'Fréquence cardiaque'),
+        ('temperature', 'Température corporelle'),
+        ('weight', 'Poids'),
+        ('height', 'Taille'),
+    ]
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='observations')
+    observation_type = models.CharField(max_length=50, choices=OBS_TYPES)
+    value = models.DecimalField(max_digits=10, decimal_places=2)
+    unit = models.CharField(max_length=20)
+    effective_date = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['patient', 'effective_date'])]
+
+    def __str__(self):
+        return f"{self.patient} - {self.observation_type}: {self.value} {self.unit}"
+
+
+class Practitioner(models.Model):
+    identifier = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    family_name = models.CharField(max_length=100)
+    given_name = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.family_name} {self.given_name}"
+
+
+class Encounter(models.Model):
+    STATUS = [
+        ('planned', 'Planned'),
+        ('in-progress', 'In Progress'),
+        ('finished', 'Finished'),
+        ('cancelled', 'Cancelled'),
+    ]
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='encounters')
+    status = models.CharField(max_length=20, choices=STATUS)
+    start = models.DateTimeField()
+    end = models.DateTimeField(null=True, blank=True)
+    reason = models.CharField(max_length=255, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Encounter {self.id} ({self.status}) for {self.patient}"
+
+
+class Condition(models.Model):
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='conditions')
+    code = models.CharField(max_length=200)
+    clinical_status = models.CharField(max_length=50)
+    onset_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Condition {self.code} for {self.patient}"
+
+
+class Medication(models.Model):
+    code = models.CharField(max_length=200)
+    form = models.CharField(max_length=100, null=True, blank=True)
+    manufacturer = models.CharField(max_length=200, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Medication {self.code}"
+
+
+class MedicationRequest(models.Model):
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='medication_requests')
+    medication = models.ForeignKey(Medication, on_delete=models.SET_NULL, null=True, related_name='+')
+    status = models.CharField(max_length=50)
+    intent = models.CharField(max_length=50, null=True, blank=True)
+    authored_on = models.DateTimeField(null=True, blank=True)
+    dosage = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"MedicationRequest {self.id} for {self.patient}"
+
+
+class Procedure(models.Model):
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='procedures')
+    code = models.CharField(max_length=200)
+    performed_date = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Procedure {self.code} for {self.patient}"
+
+
+class AllergyIntolerance(models.Model):
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='allergies')
+    substance = models.CharField(max_length=200)
+    criticality = models.CharField(max_length=50, null=True, blank=True)
+    type = models.CharField(max_length=50, null=True, blank=True)
+    category = models.CharField(max_length=50, null=True, blank=True)
+    recorded_date = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Allergy {self.substance} for {self.patient}"
+
+
+class DiagnosticReport(models.Model):
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='diagnostic_reports')
+    status = models.CharField(max_length=50)
+    code = models.CharField(max_length=200)
+    issued = models.DateTimeField(null=True, blank=True)
+    result = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"DiagnosticReport {self.id} for {self.patient}"

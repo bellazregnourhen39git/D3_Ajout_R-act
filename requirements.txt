@@ -1,0 +1,8 @@
+django
+djangorestframework
+django-filter
+psycopg2-binary
+fhir.resources
+drf-spectacular
+djangorestframework-simplejwt
+requests
